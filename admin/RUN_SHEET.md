@@ -73,9 +73,7 @@ out loud and let the plugin do the probing.
    supplementary module is not comparable across rounds. Leave it out for a harder puzzle.
 
 2. **`/cg-brainstorm` (the core).** Your opening ask, roughly:
-   *"Poverty seems to have fallen sharply between our 2018 and 2023 rounds, but
-   inequality rose and GDP barely grew. Help me figure out whether the decline is
-   real before I put a number in the report."*
+   *"PPoverty seems to have fallen sharply between our 2018 and 2023 rounds, but  inequality rose and GDP barely grew. Help me come up with a plan to empirical find the reason for that making use of the data available."*
    Let it ask one question at a time. It should surface the competing explanations
    below. Steer toward the comparability branch for implementation.
 

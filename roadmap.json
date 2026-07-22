@@ -1,0 +1,19 @@
+{
+  "schemaVersion": "compound-gpid-roadmap-v1",
+  "milestones": [
+    {
+      "id": "investigate-poverty-and-inequality-inconsistencies",
+      "title": "Investigate poverty and inequality inconsistencies in the provided project data.",
+      "objective": "Investigate poverty and inequality inconsistencies in the provided project data.",
+      "status": "in-progress",
+      "features": [
+        {
+          "id": "initial-focus",
+          "title": "Investigate poverty and inequality inconsistencies in the provided project data.",
+          "status": "in-progress",
+          "plan": null
+        }
+      ]
+    }
+  ]
+}

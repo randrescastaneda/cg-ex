@@ -23,7 +23,7 @@ version 17
 clear all
 set more off
 set seed 20260721
-
+global proj_dir "/Users/acastanedaa/Library/CloudStorage/OneDrive-WBG/Documents/temp/cg-ex/"
 * ---- 0. Settings -----------------------------------------------------------
 local line 3.00                 // 2021 PPP USD, per person per day
 local ppp  18.0                 // 2021 PPP conversion factor, LCU per int. dollar
@@ -100,23 +100,29 @@ program define gen_survey
     replace cons_nonfood = -abs(cons_nonfood)  if _n > 14 & _n <= 20
     drop u
 
-    if `three' == 1 drop cons_supp
     gen int year = `year'
     order hhid year region hh_size hh_weight cons_food cons_nonfood
     keep  hhid year region hh_size hh_weight cons_food cons_nonfood cons_supp cpi
     sort hhid
+    if `three' == 1 local vars "cons_food cons_nonfood"
+    else local vars "cons_food cons_nonfood cons_supp"
+    egen double agg = rowtotal(`vars')
+
+    // per-capita daily welfare: deflate to 2021 prices, convert to 2021 PPP USD
+    gen double cons_tot = agg/hh_size/30/(cpi/100)/`ppp'
 end
 
 * ---- 2. Build the two rounds -----------------------------------------------
 // 2018: no supplementary module (base 0), 3-letter regions, CPI 86.38 (2021=100)
+clear
 gen_survey , year(2018) mu(1.5870) sig(0.7732) cpi(86.38) ppp(`ppp') ///
             base(0) slope(0) offset(0) three(1)
-save "survey_2018.dta", replace
+save "$proj_dir/data/survey_2018.dta", replace
 
 // 2023: supplementary module present, 2-letter regions, CPI 110.25 (2021=100)
 gen_survey , year(2023) mu(1.6458) sig(0.8058) cpi(110.25) ppp(`ppp') ///
             base(0.1421) slope(0.0341) offset(100000) three(0)
-save "survey_2023.dta", replace
+save "$proj_dir/data/survey_2023.dta", replace
 
 * ---- 3. National accounts and demographic series (reference year 2021) -----
 clear
@@ -130,7 +136,7 @@ gen double ppp_2021     = 18.0                                     // LCU per in
 gen double pop_index    = round(100*1.012^(year-2021), 0.01)
 label var hfce_pc_day "NA household consumption per capita, 2021 PPP $/day"
 label var ppp_2021    "2021 PPP conversion factor, LCU per international dollar"
-save "macro_series.dta", replace
+save "data/macro_series.dta", replace
 
 * ---- 4. Region crosswalk (codes changed between rounds) ---------------------
 clear
