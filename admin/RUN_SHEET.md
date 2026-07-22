@@ -11,8 +11,9 @@ code that reveals the truth.
 |------|-----------|
 | `survey_2018.dta` | Round 1 microdata, 12,000 households |
 | `survey_2023.dta` | Round 2 microdata, 12,000 households (adds `cons_supp`) |
-| `macro_series.dta` | Annual GDP, national accounts consumption, CPI, population |
+| `macro_series.dta` | Annual GDP, national accounts consumption, CPI, population, `ppp_2021` |
 | `region_crosswalk.dta` | Region codes changed between rounds (3-letter to 2-letter) |
+| `estimate_poverty.do` | Reference poverty estimator (FGT three ways) |
 | `gen_synthetic_poverty.do` | The generator, if you want to show or tweak it |
 
 Load the shipped `.dta` files for the demo. The numbers below are verified
@@ -21,15 +22,18 @@ against them. Re-running the `.do` reproduces the design within a few tenths.
 ## Codebook
 
 Consumption columns are nominal household monthly totals in local currency.
-Poverty line is 2.15 per person per day in real 2018 prices.
+The poverty line is **$3.00 per person per day at 2021 PPP**. Reference year is
+2021.
 
 - `cons_food`, `cons_nonfood`: collected identically in both rounds (the comparable core)
 - `cons_supp` (2023 only): the new supplementary module (imputed rent, own production, durables)
-- `hh_size`, `hh_weight`, `region`, `cpi`, `year`, `hhid`
+- `hh_size`, `hh_weight`, `region`, `cpi` (base 2021 = 100), `year`, `hhid`
+- `ppp_2021` = 18.0 local currency units per international dollar (in `macro_series.dta`)
 
 Correct welfare build: sum the components, divide by `hh_size` and by 30 for
-per-capita daily, deflate by `cpi/100` to 2018 prices, weight by
-`hh_weight * hh_size` for person-level poverty.
+per-capita daily, deflate by `cpi/100` to 2021 prices, divide by `ppp_2021` to
+reach 2021 PPP dollars, then weight by `hh_weight * hh_size` for person-level
+poverty. The result is `welf_pc_ppp_day`, compared against $3.00.
 
 ## Answer key (facilitator only, do not show the room)
 
@@ -39,15 +43,18 @@ fall nearly vanishes.
 
 | Measure | 2018 | 2023 headline (all columns) | 2023 comparable (food+nonfood) |
 |--------|------|------------------------------|--------------------------------|
-| Poverty at 2.15 | 39.8% | 32.7% | 38.0% |
+| Poverty at $3.00 | 39.8% | 32.7% | 38.0% |
 | Gini | 0.42 | 0.45 | 0.44 |
+| Mean welfare (2021 PPP $/day) | 5.04 | 6.31 | 5.45 |
 | Survey mean growth (annualized) | - | 4.6%/yr | 1.6%/yr |
 
 Corroborating clues in the data:
 - GDP per capita grows ~1%/yr, national accounts consumption ~1.5%/yr. A survey
   mean at 4.6%/yr is the anomaly.
-- Survey-to-accounts ratio: 0.55 in 2018, jumps to 0.64 on the total aggregate,
-  sits at 0.55 on the comparable one. The comparable series reconciles.
+- National accounts consumption is about $9.16/day in 2018 and $9.86/day in 2023
+  (2021 PPP). The survey-to-accounts ratio is 0.55 in 2018, jumps to 0.64 on the
+  total aggregate, and sits at 0.55 on the comparable one. The comparable series
+  reconciles.
 - Unweighted poverty and household-weighted poverty differ from the person-weighted
   headline by several points, so forgetting weights is a visible error.
 - Region codes differ across rounds, so a naive merge on raw codes silently drops rows.
@@ -62,8 +69,8 @@ Keep the brainstorm rich and implement only one branch. Say the vague version
 out loud and let the plugin do the probing.
 
 1. **Setup (30s).** Open the project. Show `compound-gpid.context.md` already
-   carrying the domain vocabulary and the "supplementary module is not comparable
-   across rounds" note if you want a breadcrumb, or leave it out for a harder puzzle.
+   carrying the domain vocabulary and, if you want a breadcrumb, the note that the
+   supplementary module is not comparable across rounds. Leave it out for a harder puzzle.
 
 2. **`/cg-brainstorm` (the core).** Your opening ask, roughly:
    *"Poverty seems to have fallen sharply between our 2018 and 2023 rounds, but
@@ -75,9 +82,10 @@ out loud and let the plugin do the probing.
 3. **`/cg-plan`.** A short written plan lands in `.cg-docs/plans/`. The paper trail
    is the point.
 
-4. **`/cg-work`.** It writes the do-file: build welfare, deflate, compute weighted
-   poverty on the full aggregate, then on the common-item aggregate, and compare.
-   If MCP Stata is connected it runs and shows both numbers.
+4. **`/cg-work`.** It writes the do-file: build welfare, deflate, convert to 2021
+   PPP dollars, compute weighted poverty on the full aggregate, then on the
+   common-item aggregate, and compare. If MCP Stata is connected it runs and shows
+   both numbers.
 
 5. **`/cg-review` (the climax).** Because this touches survey, poverty, and weights,
    it auto-routes to **data-risk** mode. Call that out. Let the data-quality or
@@ -119,3 +127,11 @@ certainty on the accounts divergence.
 - [ ] Load the shipped `.dta` files, not a fresh `.do` run, so the numbers match this sheet.
 - [ ] Decide which single error you want the review to catch, and confirm it fires.
 - [ ] Time the brainstorm. If it runs long, pre-answer its questions to keep pace.
+
+## Units and vintage (quick reference)
+
+- Poverty line: $3.00 per person per day, 2021 PPP.
+- Consumption stored nominal LCU; deflate with `cpi` (2021 = 100), then divide by
+  `ppp_2021` = 18 to reach 2021 PPP dollars.
+- Changing the line or PPP: edit `local line` and `local ppp` in both do-files, and
+  the `mu` values in the generator if you want to hold poverty rates fixed at a new line.

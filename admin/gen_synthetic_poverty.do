@@ -5,11 +5,15 @@
  author    : GPID
  purpose   : Generate a synthetic two-round poverty scenario in which the
              headline poverty decline is largely a comparability artifact
-             (a supplementary consumption module added in 2023). Deflation is a
-             routine correct step; the artifact is the only headline-overturner.
+             (a supplementary consumption module added in 2023). Deflation and
+             PPP conversion are routine correct steps; the artifact is the only
+             headline-overturner.
  inputs    : none (fully simulated)
  outputs   : survey_2018.dta, survey_2023.dta, macro_series.dta,
              region_crosswalk.dta
+ units     : cons_* are NOMINAL local currency, household monthly totals.
+             Poverty line is $3.00 per person per day at 2021 PPP.
+             Reference year is 2021: CPI base 2021 = 100, PPP = 18 LCU per $.
  note      : The shipped .dta files are the canonical demo data. Stata's RNG
              differs from the reference build, so re-running this reproduces the
              design within a few tenths of a point at N = 12,000.
@@ -21,26 +25,26 @@ set more off
 set seed 20260721
 
 * ---- 0. Settings -----------------------------------------------------------
-local N    12000
-local line 2.15                 // real 2018 prices, per person per day
+local line 3.00                 // 2021 PPP USD, per person per day
+local ppp  18.0                 // 2021 PPP conversion factor, LCU per int. dollar
 
 * ---- 1. Survey generator ---------------------------------------------------
 capture program drop gen_survey
 program define gen_survey
-    syntax , YEAR(integer) MU(real) SIG(real) CPI(real) ///
+    syntax , YEAR(integer) MU(real) SIG(real) CPI(real) PPP(real) ///
              BASE(real) SLOPE(real) OFFSET(integer) THREE(integer)
 
     clear
     quietly set obs 12000
     gen double z = rnormal()
 
-    // comparable per-capita real daily welfare (2018 prices)
+    // comparable per-capita real welfare, 2021 PPP USD per day
     gen double comp = exp(`mu' + `sig'*z)
 
     // 2023 supplementary module (new items), correlated with welfare; 0 in 2018
     gen double up = `base' + `slope'*z + rnormal()*0.06
     replace     up = 0 if up < 0
-    replace     up = 0 if `base' == 0            // 2018 module does not exist
+    replace     up = 0 if `base' == 0
     gen double supp = comp*up
 
     // household structure: poorer households larger; better-off oversampled
@@ -78,8 +82,8 @@ program define gen_survey
     replace    fs = 0.25 if fs < 0.25
     replace    fs = 0.80 if fs > 0.80
 
-    // nominal household monthly consumption (LCU) by component
-    gen double fac      = hh_size*30*`cpi'/100
+    // nominal household monthly consumption (LCU): $/day -> LCU via PPP and CPI
+    gen double fac      = hh_size*30*(`cpi'/100)*`ppp'
     gen double comp_nom = comp*fac
     gen double cons_food    = round(comp_nom*fs,     0.1)
     gen double cons_nonfood = round(comp_nom*(1-fs), 0.1)
@@ -90,13 +94,12 @@ program define gen_survey
     // inject a few realistic data-quality edge cases (~22 households)
     gen double u = runiform()
     sort u
-    replace cons_food = .                      if _n <= 8               // missing food module
-    replace cons_food = 0                      if _n > 8  & _n <= 14    // zero total
+    replace cons_food = .                      if _n <= 8
+    replace cons_food = 0                      if _n > 8  & _n <= 14
     replace cons_nonfood = 0                   if _n > 8  & _n <= 14
-    replace cons_nonfood = -abs(cons_nonfood)  if _n > 14 & _n <= 20    // sign error
+    replace cons_nonfood = -abs(cons_nonfood)  if _n > 14 & _n <= 20
     drop u
 
-    // keep only survey-realistic variables (analyst reconstructs the rest)
     if `three' == 1 drop cons_supp
     gen int year = `year'
     order hhid year region hh_size hh_weight cons_food cons_nonfood
@@ -105,26 +108,28 @@ program define gen_survey
 end
 
 * ---- 2. Build the two rounds -----------------------------------------------
-// 2018: no supplementary module (base 0), 3-letter regions, cpi 100
-gen_survey , year(2018) mu(1.2539) sig(0.7732) cpi(100)    ///
+// 2018: no supplementary module (base 0), 3-letter regions, CPI 86.38 (2021=100)
+gen_survey , year(2018) mu(1.5870) sig(0.7732) cpi(86.38) ppp(`ppp') ///
             base(0) slope(0) offset(0) three(1)
 save "survey_2018.dta", replace
 
-// 2023: supplementary module present, 2-letter regions, cpi 127.63
-gen_survey , year(2023) mu(1.3127) sig(0.8058) cpi(127.63) ///
+// 2023: supplementary module present, 2-letter regions, CPI 110.25 (2021=100)
+gen_survey , year(2023) mu(1.6458) sig(0.8058) cpi(110.25) ppp(`ppp') ///
             base(0.1421) slope(0.0341) offset(100000) three(0)
 save "survey_2023.dta", replace
 
-* ---- 3. National accounts and demographic series ---------------------------
+* ---- 3. National accounts and demographic series (reference year 2021) -----
 clear
 quietly set obs 11
-gen int year = 2012 + _n                         // 2013..2023
-gen double gdp_pc_real  = round(100*1.01 ^(year-2018), 0.01)   // ~1%/yr
-gen double hfce_pc_real = round(100*1.015^(year-2018), 0.01)   // ~1.5%/yr
-gen double hfce_pc_day  = round(6.549*1.015^(year-2018), 0.001) // real 2018 $/day
-gen double cpi          = round(100*1.05 ^(year-2018), 0.01)   // ~5%/yr
-gen double pop_index    = round(100*1.012^(year-2018), 0.01)
-label var hfce_pc_day "NA household consumption per capita, real 2018 $/day"
+gen int year = 2012 + _n                                          // 2013..2023
+gen double gdp_pc_real  = round(100*1.01 ^(year-2021), 0.01)      // ~1%/yr
+gen double hfce_pc_real = round(100*1.015^(year-2021), 0.01)      // ~1.5%/yr
+gen double hfce_pc_day  = round(9.156*1.015^(year-2018), 0.001)   // 2021 PPP $/day
+gen double cpi          = round(100*1.05 ^(year-2021), 0.01)      // base 2021 = 100
+gen double ppp_2021     = 18.0                                     // LCU per int. $
+gen double pop_index    = round(100*1.012^(year-2021), 0.01)
+label var hfce_pc_day "NA household consumption per capita, 2021 PPP $/day"
+label var ppp_2021    "2021 PPP conversion factor, LCU per international dollar"
 save "macro_series.dta", replace
 
 * ---- 4. Region crosswalk (codes changed between rounds) ---------------------
