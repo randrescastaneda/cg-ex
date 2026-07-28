@@ -27,9 +27,12 @@ set linesize 90
 
 local line 3.00
 local ppp  18.0
-// ...existing code...
+
 local years 5
 local hline 78
+
+
+cwf default
 
 cd "/Users/acastanedaa/Library/CloudStorage/OneDrive-WBG/Documents/temp/cg-ex/"
 quietly pwd
@@ -137,27 +140,31 @@ end
 *------------------------------------------------------------------------------
 section_header, title("WHAT IS IN THE DATA")
 use "data/survey_2018.dta", clear
+frame copy default s18, replace
 display as text "2018 round: " as result %9.0fc _N as text " households"
 tabulate sector [aweight=hh_weight]
 
 use "data/survey_2023.dta", clear
-display as text _n "2023 round: " as result %9.0fc _N as text " households"
+frame copy default s23, replace
+display as text "2023 round: " as result %9.0fc _N as text " households"
 tabulate sector [aweight=hh_weight]
 
 *------------------------------------------------------------------------------
 * 2. Poverty and inequality, both rounds
 *------------------------------------------------------------------------------
-use "data/survey_2018.dta", clear
-pov_ineq cons_*, line(`line') ppp(`ppp') tag("2018")
-scalar p18=r(fgt0)
-scalar g18=r(gini)
-scalar m18=r(mean)
+qui frame s18 {
+    pov_ineq cons_*, line(`line') ppp(`ppp') tag("2018")
+    scalar p18=r(fgt0)
+    scalar g18=r(gini)
+    scalar m18=r(mean)
+}
 
-use "data/survey_2023.dta", clear
-pov_ineq cons_*, line(`line') ppp(`ppp') tag("2023")
-scalar p23=r(fgt0)
-scalar g23=r(gini)
-scalar m23=r(mean)
+qui frame s23 {
+    pov_ineq cons_*, line(`line') ppp(`ppp') tag("2023")
+    scalar p23=r(fgt0)
+    scalar g23=r(gini)
+    scalar m23=r(mean)
+}
 
 *------------------------------------------------------------------------------
 * 3. Growth incidence curve (anonymous): welfare growth by percentile
@@ -189,38 +196,40 @@ twoway (line growth pctile, lwidth(medthick) lcolor(navy)),                    /
     title("Growth incidence, 2018 to 2023", color(navy) size(medlarge))       ///
     subtitle("Growth looks ordinary at the aggregate", size(small))           ///
     graphregion(color(white)) plotregion(color(white))
-quietly graph export "fig_gic.png", replace width(1400)
+quietly graph export "output/fig_gic.png", replace width(1400)
 
 *------------------------------------------------------------------------------
 * 4. The two distributions with the poverty line
 *------------------------------------------------------------------------------
 quietly {
-    use "data/survey_2018.dta", clear
-    mkwelf cons_*, ppp(`ppp')
-    keep welf pw
-    gen year=2018
-    tempfile dd
-    save `dd'
-
-    use "data/survey_2023.dta", clear
-    mkwelf cons_*, ppp(`ppp')
-    keep welf pw
-    gen year=2023
-    append using `dd'
-
-    kdensity welf [aw=pw] if year==2018, generate(x18 d18) nodraw
-    kdensity welf [aw=pw] if year==2023, generate(x23 d23) nodraw
+    frame copy s18 s18t, replace
+    frame copy s23 s23t, replace
+    frame s18t {
+        mkwelf cons_*, ppp(`ppp')
+        keep welf pw
+        gen year=2018
+        tempfile dd
+        save `dd'
+    }
+    frame s23t {
+        mkwelf cons_*, ppp(`ppp')
+        keep welf pw
+        gen year=2023
+        append using `dd'    
+        kdensity welf [aw=pw] if year==2018, generate(x18 d18) nodraw
+        kdensity welf [aw=pw] if year==2023, generate(x23 d23) nodraw
+        
+        twoway (line d18 x18, lwidth(medthick) lcolor(navy))                          ///
+        (line d23 x23, lwidth(medthick) lcolor(dknavy) lpattern(dash)),        ///
+        xline(`line', lcolor(cranberry))                                          ///
+        xscale(range(0 20)) xlabel(0 3 5 10 15 20)                                ///
+        ytitle("Density") xtitle("Welfare ($/day, 2021 PPP)")                     ///
+        legend(order(1 "2018" 2 "2023") ring(0) position(2) region(lstyle(none))) ///
+        title("Distribution shifts right, mass crosses the line", color(navy) size(medlarge)) ///
+        graphregion(color(white)) plotregion(color(white))
+        quietly graph export "output/fig_distribution.png", replace width(1400)
+    }
 }
-
-twoway (line d18 x18, lwidth(medthick) lcolor(navy))                          ///
-       (line d23 x23, lwidth(medthick) lcolor(dknavy) lpattern(dash)),        ///
-    xline(`line', lcolor(cranberry))                                          ///
-    xscale(range(0 20)) xlabel(0 3 5 10 15 20)                                ///
-    ytitle("Density") xtitle("Welfare ($/day, 2021 PPP)")                     ///
-    legend(order(1 "2018" 2 "2023") ring(0) position(2) region(lstyle(none))) ///
-    title("Distribution shifts right, mass crosses the line", color(navy) size(medlarge)) ///
-    graphregion(color(white)) plotregion(color(white))
-quietly graph export "fig_distribution.png", replace width(1400)
 
 *------------------------------------------------------------------------------
 * 5. The survey against the national accounts
