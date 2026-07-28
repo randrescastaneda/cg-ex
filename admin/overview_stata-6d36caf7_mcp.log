@@ -1,0 +1,389 @@
+------------------------------------------------------------------------------------------
+      name:  <unnamed>
+       log:  /Users/acastanedaa/Library/CloudStorage/OneDrive-WBG/Documents/temp/cg-ex/adm
+> in/overview_stata-6d36caf7_mcp.log
+  log type:  text
+ opened on:  28 Jul 2026, 13:38:13
+r; t=0.00 13:38:13
+
+.                                 /*******************************************************
+> ************************
+>  project   : compound-gpid demo
+>  filename  : overview.do
+>  date      : 2026-07-27
+>  author    : GPID
+>  purpose   : Public overview of the two survey rounds. Builds the welfare
+>              aggregate, estimates poverty (FGT) and inequality (Gini, p90/p10),
+>              draws a growth incidence curve and the two distributions, and sets
+>              the survey against the national accounts, so the room can SEE the
+>              puzzle: poverty fell, inequality rose, and the economy barely grew.
+> 
+>              This is the setup, not the solution. It reports the aggregate only.
+>              It does not disaggregate by sector and does not separate the
+>              consumption components. Localizing and resolving the puzzle is the
+>              job of the workflow that follows.
+>  inputs    : survey_2018.dta, survey_2023.dta, macro_series.dta
+>  outputs   : fig_gic.png, fig_distribution.png
+>  units     : cons_* are nominal local currency, household monthly totals.
+>              Line is 3.00 per person per day at 2021 PPP.
+>              welfare = sum(cons_*) / hh_size / 30 / (cpi/100) / ppp
+> *******************************************************************************/
+. 
+. version 17
+r; t=0.00 13:38:13
+
+. clear all
+r; t=0.01 13:38:13
+
+. set more off
+r; t=0.00 13:38:13
+
+. set linesize 90
+r; t=0.00 13:38:13
+
+. 
+. local line 3.00
+r; t=0.00 13:38:13
+
+. local ppp  18.0
+r; t=0.00 13:38:13
+
+. local years 5
+r; t=0.00 13:38:13
+
+. 
+. cd "/Users/acastanedaa/Library/CloudStorage/OneDrive-WBG/Documents/temp/cg-ex/"
+/Users/acastanedaa/Library/CloudStorage/OneDrive-WBG/Documents/temp/cg-ex
+r; t=0.00 13:38:13
+
+. pwd 
+/Users/acastanedaa/Library/CloudStorage/OneDrive-WBG/Documents/temp/cg-ex
+r; t=0.00 13:38:13
+
+. 
+. *------------------------------------------------------------------------------
+. * Program: poverty and inequality on a person weighted welfare aggregate.
+. * Sums whatever consumption components exist (cons_*). Base Stata only.
+. *------------------------------------------------------------------------------
+. capture program drop pov_ineq
+r; t=0.00 13:38:13
+
+. program define pov_ineq, rclass
+  1.     syntax varlist(numeric), LINE(real) PPP(real) TAG(string)
+  2.     preserve
+  3.     tempvar agg nmiss rmin welf pw poor gap gap2 cw cxw Lp Lx Lpl Lxl trap
+  4.     egen double `agg'   = rowtotal(`varlist')
+  5.     egen        `nmiss' = rowmiss(`varlist')
+  6.     egen double `rmin'  = rowmin(`varlist')
+  7.     gen  double `welf'  = `agg'/hh_size/30/(cpi/100)/`ppp'
+  8.     quietly count if `nmiss'>0 | `rmin'<0 | `welf'<=0 | missing(`welf')
+  9.     local ndrop = r(N)
+ 10.     quietly drop if `nmiss'>0 | `rmin'<0 | `welf'<=0 | missing(`welf')
+ 11.     local nvalid = _N
+ 12.     gen double `pw'   = hh_weight*hh_size
+ 13.     gen double `poor' = `welf' < `line'
+ 14.     gen double `gap'  = max(0,(`line'-`welf')/`line')
+ 15.     gen double `gap2' = `gap'^2
+ 16.     quietly svyset hhid [pw=`pw']
+ 17.     quietly svy: mean `poor' `gap' `gap2'
+ 18.     local fgt0 = _b[`poor']*100
+ 19.     local se0  = _se[`poor']*100
+ 20.     local fgt1 = _b[`gap']*100
+ 21.     local fgt2 = _b[`gap2']*100
+ 22.     quietly svy: mean `welf'
+ 23.     local wmean = _b[`welf']
+ 24.     * Gini via the weighted Lorenz trapezoid
+.     sort `welf'
+ 25.     gen double `cw'  = sum(`pw')
+ 26.     gen double `cxw' = sum(`pw'*`welf')
+ 27.     local Tw  = `cw'[_N]
+ 28.     local Txw = `cxw'[_N]
+ 29.     gen double `Lp'  = `cw'/`Tw'
+ 30.     gen double `Lx'  = `cxw'/`Txw'
+ 31.     gen double `Lpl' = `Lp'[_n-1]
+ 32.     gen double `Lxl' = `Lx'[_n-1]
+ 33.     quietly replace `Lpl' = 0 in 1
+ 34.     quietly replace `Lxl' = 0 in 1
+ 35.     gen double `trap' = (`Lx'+`Lxl')*(`Lp'-`Lpl')
+ 36.     quietly summarize `trap'
+ 37.     local gini = 1 - r(sum)
+ 38.     _pctile `welf' [aw=`pw'], p(10 90)
+ 39.     local p10 = r(r1)
+ 40.     local p90 = r(r2)
+ 41.     restore
+ 42.     display as text   "{hline 60}"
+ 43.     display as result "`tag'"
+ 44.     display as text   "  valid households    : " as result %9.0fc `nvalid'           
+>             as text "  (dropped `ndrop')"
+ 45.     display as text   "  mean welfare ($/day) : " as result %8.3f `wmean'
+ 46.     display as text   "  poverty FGT0 (%)     : " as result %8.2f `fgt0'             
+>           as text "   se " as result %4.2f `se0'
+ 47.     display as text   "  poverty gap FGT1 (%) : " as result %8.2f `fgt1'
+ 48.     display as text   "  severity FGT2 (%)    : " as result %8.2f `fgt2'
+ 49.     display as text   "  Gini                 : " as result %8.3f `gini'
+ 50.     display as text   "  p90/p10 ratio        : " as result %8.2f (`p90'/`p10')
+ 51.     return scalar fgt0 = `fgt0'
+ 52.     return scalar gini = `gini'
+ 53.     return scalar mean = `wmean'
+ 54. end
+r; t=0.00 13:38:13
+
+. 
+. *------------------------------------------------------------------------------
+. * Program: build welfare in place (for graphs). Leaves welf and pw.
+. *------------------------------------------------------------------------------
+. capture program drop mkwelf
+r; t=0.00 13:38:13
+
+. program define mkwelf
+  1.     syntax varlist(numeric), PPP(real)
+  2.     tempvar agg nmiss rmin
+  3.     egen double `agg'   = rowtotal(`varlist')
+  4.     egen        `nmiss' = rowmiss(`varlist')
+  5.     egen double `rmin'  = rowmin(`varlist')
+  6.     gen  double welf    = `agg'/hh_size/30/(cpi/100)/`ppp'
+  7.     quietly drop if `nmiss'>0 | `rmin'<0 | welf<=0 | missing(welf)
+  8.     gen double pw = hh_weight*hh_size
+  9. end
+r; t=0.00 13:38:13
+
+. 
+. *------------------------------------------------------------------------------
+. * 1. What is in the data
+. *------------------------------------------------------------------------------
+. use "data/survey_2018.dta", clear
+r; t=0.00 13:38:13
+
+. display as result _n "2018 round: " _N " households"
+
+2018 round: 12000 households
+r; t=0.00 13:38:13
+
+. tabulate sector [aweight=hh_weight]
+
+     sector |      Freq.     Percent        Cum.
+------------+-----------------------------------
+   rural_ag | 4,121.2503       34.34       34.34
+rural_nonag | 3,090.8158       25.76       60.10
+      urban | 4,787.9339       39.90      100.00
+------------+-----------------------------------
+      Total |     12,000      100.00
+r; t=0.00 13:38:13
+
+. 
+. use "data/survey_2023.dta", clear
+r; t=0.00 13:38:13
+
+. display as result _n "2023 round: " _N " households"
+
+2023 round: 12000 households
+r; t=0.00 13:38:13
+
+. tabulate sector [aweight=hh_weight]
+
+     sector |      Freq.     Percent        Cum.
+------------+-----------------------------------
+   rural_ag | 4,301.7003       35.85       35.85
+rural_nonag | 2,947.8984       24.57       60.41
+      urban | 4,750.4013       39.59      100.00
+------------+-----------------------------------
+      Total |     12,000      100.00
+r; t=0.00 13:38:13
+
+. 
+. *------------------------------------------------------------------------------
+. * 2. Poverty and inequality, both rounds
+. *------------------------------------------------------------------------------
+. use "data/survey_2018.dta", clear
+r; t=0.00 13:38:13
+
+. pov_ineq cons_*, line(`line') ppp(`ppp') tag("2018")
+(1 missing value generated)
+(1 missing value generated)
+------------------------------------------------------------
+2018
+  valid households    :    11,986  (dropped 14)
+  mean welfare ($/day) :    4.967
+  poverty FGT0 (%)     :    40.27   se 0.52
+  poverty gap FGT1 (%) :    15.15
+  severity FGT2 (%)    :     7.67
+  Gini                 :    0.420
+  p90/p10 ratio        :     7.49
+r; t=0.13 13:38:13
+
+. scalar p18=r(fgt0)
+r; t=0.00 13:38:13
+
+. scalar g18=r(gini)
+r; t=0.00 13:38:13
+
+. scalar m18=r(mean)
+r; t=0.00 13:38:13
+
+. 
+. use "data/survey_2023.dta", clear
+r; t=0.00 13:38:13
+
+. pov_ineq cons_*, line(`line') ppp(`ppp') tag("2023")
+(1 missing value generated)
+(1 missing value generated)
+------------------------------------------------------------
+2023
+  valid households    :    11,986  (dropped 14)
+  mean welfare ($/day) :    5.775
+  poverty FGT0 (%)     :    34.21   se 0.52
+  poverty gap FGT1 (%) :    12.50
+  severity FGT2 (%)    :     6.17
+  Gini                 :    0.430
+  p90/p10 ratio        :     7.80
+r; t=0.03 13:38:14
+
+. scalar p23=r(fgt0)
+r; t=0.00 13:38:14
+
+. scalar g23=r(gini)
+r; t=0.00 13:38:14
+
+. scalar m23=r(mean)
+r; t=0.00 13:38:14
+
+. 
+. *------------------------------------------------------------------------------
+. * 3. Growth incidence curve (anonymous): welfare growth by percentile
+. *------------------------------------------------------------------------------
+. foreach yr in 2018 2023 {
+  2.     use "data/survey_`yr'.dta", clear
+  3.     mkwelf cons_*, ppp(`ppp')
+  4.     pctile q = welf [aw=pw], nq(20)
+  5.     keep in 1/19
+  6.     keep q
+  7.     rename q q`yr'
+  8.     gen pctile = _n*5
+  9.     tempfile t`yr'
+ 10.     save `t`yr''
+ 11. }
+(11,967 observations deleted)
+file
+    /var/folders/y8/8yc4jpc167gf18tx3w3b858m0000gp/T/stata_worker_stata-6d36caf7_zuwib96
+    > v/St25197.000003 saved as .dta format
+(11,967 observations deleted)
+file
+    /var/folders/y8/8yc4jpc167gf18tx3w3b858m0000gp/T/stata_worker_stata-6d36caf7_zuwib96
+    > v/St25197.000004 saved as .dta format
+r; t=0.02 13:38:14
+
+. use `t2018', clear
+r; t=0.00 13:38:14
+
+. merge 1:1 pctile using `t2023', nogenerate
+
+    Result                      Number of obs
+    -----------------------------------------
+    Not matched                             0
+    Matched                                19  
+    -----------------------------------------
+r; t=0.00 13:38:14
+
+. gen growth = ((q2023/q2018)^(1/`years')-1)*100
+r; t=0.00 13:38:14
+
+. 
+. display _n as text "{hline 60}"
+
+------------------------------------------------------------
+r; t=0.00 13:38:14
+
+. display as result "Annual growth by percentile (%)"
+Annual growth by percentile (%)
+r; t=0.00 13:38:14
+
+. display as text   "{hline 60}"
+------------------------------------------------------------
+r; t=0.00 13:38:14
+
+. list pctile growth, noobs clean
+
+    pctile     growth  
+         5   1.903269  
+        10   2.364552  
+        15   2.498423  
+        20   2.095955  
+        25   2.121981  
+        30   2.242624  
+        35   2.579537  
+        40   2.836942  
+        45   2.739511  
+        50   2.607263  
+        55   2.724184  
+        60    2.93974  
+        65   2.967071  
+        70   3.102495  
+        75   3.269975  
+        80   3.105321  
+        85   2.970512  
+        90   3.210223  
+        95   3.473198  
+r; t=0.00 13:38:14
+
+. 
+. twoway (line growth pctile, name(graph1, replace) lwidth(medthick) lcolor(navy)),     yl
+> ine(0, lcolor(gs10))     ytitle("Annual growth (%)") xtitle("Percentile of welfare")    
+>  title("Growth incidence, 2018 to 2023", color(navy) size(medlarge))     subtitle("Growt
+> h looks ordinary at the aggregate", size(small))     graphregion(color(white)) plotregio
+> n(color(white))
+r; t=0.79 13:38:14
+
+. graph export "fig_gic.png", replace width(1400)
+(file fig_gic.png not found)
+file fig_gic.png written in PNG format
+r; t=1.00 13:38:15
+
+. 
+. *------------------------------------------------------------------------------
+. * 4. The two distributions with the poverty line
+. *------------------------------------------------------------------------------
+. use "data/survey_2018.dta", clear
+r; t=0.00 13:38:15
+
+. mkwelf cons_*, ppp(`ppp')
+r; t=0.00 13:38:15
+
+. keep welf pw
+r; t=0.00 13:38:15
+
+. gen year=2018
+r; t=0.00 13:38:15
+
+. tempfile dd
+r; t=0.00 13:38:15
+
+. save `dd'
+file
+    /var/folders/y8/8yc4jpc167gf18tx3w3b858m0000gp/T/stata_worker_stata-6d36caf7_zuwib96
+    > v/St25197.000005 saved as .dta format
+r; t=0.00 13:38:15
+
+. use "data/survey_2023.dta", clear
+r; t=0.00 13:38:15
+
+. mkwelf cons_*, ppp(`ppp')
+r; t=0.00 13:38:15
+
+. keep welf pw
+r; t=0.00 13:38:15
+
+. gen year=2023
+r; t=0.00 13:38:15
+
+. append using `dd'
+r; t=0.00 13:38:15
+
+. 
+. kdensity welf [aw=pw] if year==2018, name(graph2, replace) generate(x18 d18) nograph
+option name() not allowed
+r(198); t=0.00 13:38:15
+r(198); t=2.02 13:38:15
+r; t=0.00 13:39:16
+r; t=0.00 13:39:16
+
+. capture log close _all

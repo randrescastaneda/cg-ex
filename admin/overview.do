@@ -29,6 +29,9 @@ local line 3.00
 local ppp  18.0
 local years 5
 
+cd "/Users/acastanedaa/Library/CloudStorage/OneDrive-WBG/Documents/temp/cg-ex/"
+pwd 
+
 *------------------------------------------------------------------------------
 * Program: poverty and inequality on a person weighted welfare aggregate.
 * Sums whatever consumption components exist (cons_*). Base Stata only.
@@ -111,24 +114,24 @@ end
 *------------------------------------------------------------------------------
 * 1. What is in the data
 *------------------------------------------------------------------------------
-use "survey_2018.dta", clear
+use "data/survey_2018.dta", clear
 display as result _n "2018 round: " _N " households"
 tabulate sector [aweight=hh_weight]
 
-use "survey_2023.dta", clear
+use "data/survey_2023.dta", clear
 display as result _n "2023 round: " _N " households"
 tabulate sector [aweight=hh_weight]
 
 *------------------------------------------------------------------------------
 * 2. Poverty and inequality, both rounds
 *------------------------------------------------------------------------------
-use "survey_2018.dta", clear
+use "data/survey_2018.dta", clear
 pov_ineq cons_*, line(`line') ppp(`ppp') tag("2018")
 scalar p18=r(fgt0)
 scalar g18=r(gini)
 scalar m18=r(mean)
 
-use "survey_2023.dta", clear
+use "data/survey_2023.dta", clear
 pov_ineq cons_*, line(`line') ppp(`ppp') tag("2023")
 scalar p23=r(fgt0)
 scalar g23=r(gini)
@@ -138,7 +141,7 @@ scalar m23=r(mean)
 * 3. Growth incidence curve (anonymous): welfare growth by percentile
 *------------------------------------------------------------------------------
 foreach yr in 2018 2023 {
-    use "survey_`yr'.dta", clear
+    use "data/survey_`yr'.dta", clear
     mkwelf cons_*, ppp(`ppp')
     pctile q = welf [aw=pw], nq(20)
     keep in 1/19
@@ -168,19 +171,20 @@ graph export "fig_gic.png", replace width(1400)
 *------------------------------------------------------------------------------
 * 4. The two distributions with the poverty line
 *------------------------------------------------------------------------------
-use "survey_2018.dta", clear
+use "data/survey_2018.dta", clear
 mkwelf cons_*, ppp(`ppp')
 keep welf pw
 gen year=2018
 tempfile dd
 save `dd'
-use "survey_2023.dta", clear
+use "data/survey_2023.dta", clear
 mkwelf cons_*, ppp(`ppp')
 keep welf pw
 gen year=2023
 append using `dd'
 
 kdensity welf [aw=pw] if year==2018, generate(x18 d18) nograph
+
 kdensity welf [aw=pw] if year==2023, generate(x23 d23) nograph
 twoway (line d18 x18, lwidth(medthick) lcolor(navy))                          ///
        (line d23 x23, lwidth(medthick) lcolor(dknavy) lpattern(dash)),        ///
@@ -195,7 +199,7 @@ graph export "fig_distribution.png", replace width(1400)
 *------------------------------------------------------------------------------
 * 5. The survey against the national accounts
 *------------------------------------------------------------------------------
-use "macro_series.dta", clear
+use "data/macro_series.dta", clear
 quietly summarize gdp_pc_real  if year==2018, meanonly
 scalar gdp18=r(mean)
 quietly summarize gdp_pc_real  if year==2023, meanonly
@@ -211,20 +215,21 @@ scalar g_hfce   = ((hf23/hf18)^(1/`years')-1)*100
 *------------------------------------------------------------------------------
 * 6. The picture
 *------------------------------------------------------------------------------
-display _n as text  "{hline 60}"
-display as result   "THE PICTURE, 2018 to 2023   (line 3.00, 2021 PPP)"
-display as text     "{hline 60}"
-display as text "  Poverty headcount    : " as result %5.1f p18 as text " to " ///
-    as result %5.1f p23 as text "   (" as result %5.1f (p23-p18) as text " points)"
-display as text "  Gini                 : " as result %5.3f g18 as text " to " ///
-    as result %5.3f g23 as text "   (" as result %5.3f (g23-g18) as text ")"
-display as text "  Survey mean growth   : " as result %5.1f g_survey as text " % per year"
-display as text "  GDP per capita        : " as result %5.1f g_gdp   as text " % per year"
-display as text "  Accounts consumption  : " as result %5.1f g_hfce  as text " % per year"
-display as text "{hline 60}"
-display as text "  Poverty fell sharply. Inequality did not fall. The economy"
-display as text "  grew about one percent a year, and the survey mean grew more"
-display as text "  than twice as fast as the national accounts. Weak growth and"
-display as text "  steady inequality do not usually cut poverty this much."
-display as text "  Where did the decline come from?"
-display as text "{hline 60}"
+display _n as text "{hline 60}" _n ///
+    as result "THE PICTURE, 2018 to 2023   (line 3.00, 2021 PPP)" _n ///
+    as text "{hline 60}" _n ///
+    as text "  Poverty headcount    : " as result %5.1f p18 as text " to " as result %5.1f p23 as text "   (" as result %5.1f (p23-p18) as text " points)" _n ///
+    as text "  Gini                 : " as result %5.3f g18 as text " to " as result %5.3f g23 as text "   (" as result %5.3f (g23-g18) as text ")" _n ///
+    as text "  Survey mean growth   : " as result %5.1f g_survey as text " % per year" _n ///
+    as text "  GDP per capita        : " as result %5.1f g_gdp as text " % per year" _n ///
+    as text "  Accounts consumption  : " as result %5.1f g_hfce as text " % per year" _n ///
+    as text "{hline 60}" _n ///
+    as text "  Poverty fell sharply. Inequality did not fall. The economy" _n ///
+    as text "  grew about one percent a year, and the survey mean grew more" _n ///
+    as text "  than twice as fast as the national accounts. Weak growth and" _n ///
+    as text "  steady inequality do not usually cut poverty this much." _n ///
+    as text "  Where did the decline come from?" _n ///
+    as text "{hline 60}"
+	
+	
+	
