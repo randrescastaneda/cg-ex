@@ -3,18 +3,22 @@
  filename  : estimate_poverty.do
  date      : 2026-07-27
  author    : GPID
- purpose   : Reference poverty estimation for the synthetic two-round scenario.
+ purpose   : ANSWER KEY. Facilitator reference, not for the public run.
              Builds a deflated, PPP-converted, person-weighted welfare aggregate
-             and computes FGT(0,1,2) three ways: 2018 baseline, 2023 headline
-             (all items), and 2023 comparable (common items only). The gap
-             between the last two is the comparability artifact.
+             and computes FGT(0,1,2) two ways in each round: the HEADLINE
+             (food + nonfood + own) and the CORE (food + nonfood). cons_own is
+             present in both rounds, but its measurement was broadened in 2023,
+             so the headline is not comparable across rounds and the core is.
+             The headline falls about 6 points; the core is flat. That gap is
+             the artifact.
 
-             This produces the HEADLINE only. It does not localize the artifact.
+             This shows the artifact at the aggregate. It does not localize it.
              The data also carry sector (urban, rural_nonag, rural_ag) and
              educ_years, and macro_series carries va_agriculture_real. Those are
              the inputs for the diagnostic phase (growth incidence, sectoral and
              Datt Ravallion decomposition, regression counterfactual), which is
-             where the artifact is actually found. Leave that to the work phase.
+             where the artifact is pinned to rural farm. Leave that to the work
+             phase. See SOLUTION_NOTE.md for the full answer key.
  inputs    : survey_2018.dta, survey_2023.dta
  outputs   : none (results to screen)
  units     : cons_* are NOMINAL local currency, household monthly totals.
@@ -88,29 +92,37 @@ program define estimate_fgt, rclass
     return scalar mean = `wmean'
 end
 
-* ---- 2. 2018 baseline (no supplementary module exists) ---------------------
+* ---- 2. Headline aggregate, both rounds (food + nonfood + own) --------------
 use "survey_2018.dta", clear
-estimate_fgt cons_food cons_nonfood, line(`line') ppp(`ppp') tag("2018 baseline")
-scalar p2018 = r(fgt0)
+estimate_fgt cons_food cons_nonfood cons_own, line(`line') ppp(`ppp') tag("2018 HEADLINE (food + nonfood + own)")
+scalar h2018 = r(fgt0)
 
-* ---- 3. 2023 headline: sum every consumption column ------------------------
 use "survey_2023.dta", clear
-estimate_fgt cons_food cons_nonfood cons_supp, line(`line') ppp(`ppp') tag("2023 HEADLINE (all items)")
-scalar p2023h = r(fgt0)
+estimate_fgt cons_food cons_nonfood cons_own, line(`line') ppp(`ppp') tag("2023 HEADLINE (food + nonfood + own)")
+scalar h2023 = r(fgt0)
 
-* ---- 4. 2023 comparable: common items only (drop the new module) -----------
-estimate_fgt cons_food cons_nonfood, line(`line') ppp(`ppp') tag("2023 COMPARABLE (common items)")
-scalar p2023c = r(fgt0)
+* ---- 3. Comparable core, both rounds (food + nonfood only) ------------------
+* cons_own is present in both rounds, but its measurement was broadened in 2023,
+* so it is not comparable across rounds. Food and nonfood are.
+use "survey_2018.dta", clear
+estimate_fgt cons_food cons_nonfood, line(`line') ppp(`ppp') tag("2018 CORE (food + nonfood)")
+scalar c2018 = r(fgt0)
 
-* ---- 5. The comparability artifact -----------------------------------------
+use "survey_2023.dta", clear
+estimate_fgt cons_food cons_nonfood, line(`line') ppp(`ppp') tag("2023 CORE (food + nonfood)")
+scalar c2023 = r(fgt0)
+
+* ---- 4. The artifact --------------------------------------------------------
 display as text   "{hline 64}"
 display as result "Poverty change, 2018 to 2023  (line = \$3.00, 2021 PPP)"
-display as text   "  Headline decline   : " as result %5.1f (p2018 - p2023h) ///
-                  as text " points  (" as result %4.1f p2018 as text " to " ///
-                  as result %4.1f p2023h as text ")"
-display as text   "  Comparable decline : " as result %5.1f (p2018 - p2023c) ///
-                  as text " points  (" as result %4.1f p2018 as text " to " ///
-                  as result %4.1f p2023c as text ")"
-display as text   "  Artifact           : " as result %5.1f (p2023c - p2023h) ///
-                  as text " points of the reported fall"
+display as text   "  Headline (with own)  : " as result %5.1f (h2018 - h2023) ///
+                  as text " points  (" as result %4.1f h2018 as text " to " ///
+                  as result %4.1f h2023 as text ")"
+display as text   "  Core (food + nonfood): " as result %5.1f (c2018 - c2023) ///
+                  as text " points  (" as result %4.1f c2018 as text " to " ///
+                  as result %4.1f c2023 as text ")"
+display as text   "  On the consistently measured core, poverty is flat. The"
+display as text   "  headline fall is the own component, whose method changed"
+display as text   "  in 2023. It is concentrated in rural farm households."
+display as text   "  See SOLUTION_NOTE.md."
 display as text   "{hline 64}"

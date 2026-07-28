@@ -1,0 +1,230 @@
+/*******************************************************************************
+ project   : compound-gpid demo
+ filename  : overview.do
+ date      : 2026-07-27
+ author    : GPID
+ purpose   : Public overview of the two survey rounds. Builds the welfare
+             aggregate, estimates poverty (FGT) and inequality (Gini, p90/p10),
+             draws a growth incidence curve and the two distributions, and sets
+             the survey against the national accounts, so the room can SEE the
+             puzzle: poverty fell, inequality rose, and the economy barely grew.
+
+             This is the setup, not the solution. It reports the aggregate only.
+             It does not disaggregate by sector and does not separate the
+             consumption components. Localizing and resolving the puzzle is the
+             job of the workflow that follows.
+ inputs    : survey_2018.dta, survey_2023.dta, macro_series.dta
+ outputs   : fig_gic.png, fig_distribution.png
+ units     : cons_* are nominal local currency, household monthly totals.
+             Line is 3.00 per person per day at 2021 PPP.
+             welfare = sum(cons_*) / hh_size / 30 / (cpi/100) / ppp
+*******************************************************************************/
+
+version 17
+clear all
+set more off
+set linesize 90
+
+local line 3.00
+local ppp  18.0
+local years 5
+
+*------------------------------------------------------------------------------
+* Program: poverty and inequality on a person weighted welfare aggregate.
+* Sums whatever consumption components exist (cons_*). Base Stata only.
+*------------------------------------------------------------------------------
+capture program drop pov_ineq
+program define pov_ineq, rclass
+    syntax varlist(numeric), LINE(real) PPP(real) TAG(string)
+    preserve
+    tempvar agg nmiss rmin welf pw poor gap gap2 cw cxw Lp Lx Lpl Lxl trap
+    egen double `agg'   = rowtotal(`varlist')
+    egen        `nmiss' = rowmiss(`varlist')
+    egen double `rmin'  = rowmin(`varlist')
+    gen  double `welf'  = `agg'/hh_size/30/(cpi/100)/`ppp'
+    quietly count if `nmiss'>0 | `rmin'<0 | `welf'<=0 | missing(`welf')
+    local ndrop = r(N)
+    quietly drop if `nmiss'>0 | `rmin'<0 | `welf'<=0 | missing(`welf')
+    local nvalid = _N
+    gen double `pw'   = hh_weight*hh_size
+    gen double `poor' = `welf' < `line'
+    gen double `gap'  = max(0,(`line'-`welf')/`line')
+    gen double `gap2' = `gap'^2
+    quietly svyset hhid [pw=`pw']
+    quietly svy: mean `poor' `gap' `gap2'
+    local fgt0 = _b[`poor']*100
+    local se0  = _se[`poor']*100
+    local fgt1 = _b[`gap']*100
+    local fgt2 = _b[`gap2']*100
+    quietly svy: mean `welf'
+    local wmean = _b[`welf']
+    * Gini via the weighted Lorenz trapezoid
+    sort `welf'
+    gen double `cw'  = sum(`pw')
+    gen double `cxw' = sum(`pw'*`welf')
+    local Tw  = `cw'[_N]
+    local Txw = `cxw'[_N]
+    gen double `Lp'  = `cw'/`Tw'
+    gen double `Lx'  = `cxw'/`Txw'
+    gen double `Lpl' = `Lp'[_n-1]
+    gen double `Lxl' = `Lx'[_n-1]
+    quietly replace `Lpl' = 0 in 1
+    quietly replace `Lxl' = 0 in 1
+    gen double `trap' = (`Lx'+`Lxl')*(`Lp'-`Lpl')
+    quietly summarize `trap'
+    local gini = 1 - r(sum)
+    _pctile `welf' [aw=`pw'], p(10 90)
+    local p10 = r(r1)
+    local p90 = r(r2)
+    restore
+    display as text   "{hline 60}"
+    display as result "`tag'"
+    display as text   "  valid households    : " as result %9.0fc `nvalid' ///
+                      as text "  (dropped `ndrop')"
+    display as text   "  mean welfare ($/day) : " as result %8.3f `wmean'
+    display as text   "  poverty FGT0 (%)     : " as result %8.2f `fgt0' ///
+                      as text "   se " as result %4.2f `se0'
+    display as text   "  poverty gap FGT1 (%) : " as result %8.2f `fgt1'
+    display as text   "  severity FGT2 (%)    : " as result %8.2f `fgt2'
+    display as text   "  Gini                 : " as result %8.3f `gini'
+    display as text   "  p90/p10 ratio        : " as result %8.2f (`p90'/`p10')
+    return scalar fgt0 = `fgt0'
+    return scalar gini = `gini'
+    return scalar mean = `wmean'
+end
+
+*------------------------------------------------------------------------------
+* Program: build welfare in place (for graphs). Leaves welf and pw.
+*------------------------------------------------------------------------------
+capture program drop mkwelf
+program define mkwelf
+    syntax varlist(numeric), PPP(real)
+    tempvar agg nmiss rmin
+    egen double `agg'   = rowtotal(`varlist')
+    egen        `nmiss' = rowmiss(`varlist')
+    egen double `rmin'  = rowmin(`varlist')
+    gen  double welf    = `agg'/hh_size/30/(cpi/100)/`ppp'
+    quietly drop if `nmiss'>0 | `rmin'<0 | welf<=0 | missing(welf)
+    gen double pw = hh_weight*hh_size
+end
+
+*------------------------------------------------------------------------------
+* 1. What is in the data
+*------------------------------------------------------------------------------
+use "survey_2018.dta", clear
+display as result _n "2018 round: " _N " households"
+tabulate sector [aweight=hh_weight]
+
+use "survey_2023.dta", clear
+display as result _n "2023 round: " _N " households"
+tabulate sector [aweight=hh_weight]
+
+*------------------------------------------------------------------------------
+* 2. Poverty and inequality, both rounds
+*------------------------------------------------------------------------------
+use "survey_2018.dta", clear
+pov_ineq cons_*, line(`line') ppp(`ppp') tag("2018")
+scalar p18=r(fgt0)
+scalar g18=r(gini)
+scalar m18=r(mean)
+
+use "survey_2023.dta", clear
+pov_ineq cons_*, line(`line') ppp(`ppp') tag("2023")
+scalar p23=r(fgt0)
+scalar g23=r(gini)
+scalar m23=r(mean)
+
+*------------------------------------------------------------------------------
+* 3. Growth incidence curve (anonymous): welfare growth by percentile
+*------------------------------------------------------------------------------
+foreach yr in 2018 2023 {
+    use "survey_`yr'.dta", clear
+    mkwelf cons_*, ppp(`ppp')
+    pctile q = welf [aw=pw], nq(20)
+    keep in 1/19
+    keep q
+    rename q q`yr'
+    gen pctile = _n*5
+    tempfile t`yr'
+    save `t`yr''
+}
+use `t2018', clear
+merge 1:1 pctile using `t2023', nogenerate
+gen growth = ((q2023/q2018)^(1/`years')-1)*100
+
+display _n as text "{hline 60}"
+display as result "Annual growth by percentile (%)"
+display as text   "{hline 60}"
+list pctile growth, noobs clean
+
+twoway (line growth pctile, lwidth(medthick) lcolor(navy)),                    ///
+    yline(0, lcolor(gs10))                                                     ///
+    ytitle("Annual growth (%)") xtitle("Percentile of welfare")               ///
+    title("Growth incidence, 2018 to 2023", color(navy) size(medlarge))       ///
+    subtitle("Growth looks ordinary at the aggregate", size(small))           ///
+    graphregion(color(white)) plotregion(color(white))
+graph export "fig_gic.png", replace width(1400)
+
+*------------------------------------------------------------------------------
+* 4. The two distributions with the poverty line
+*------------------------------------------------------------------------------
+use "survey_2018.dta", clear
+mkwelf cons_*, ppp(`ppp')
+keep welf pw
+gen year=2018
+tempfile dd
+save `dd'
+use "survey_2023.dta", clear
+mkwelf cons_*, ppp(`ppp')
+keep welf pw
+gen year=2023
+append using `dd'
+
+kdensity welf [aw=pw] if year==2018, generate(x18 d18) nograph
+kdensity welf [aw=pw] if year==2023, generate(x23 d23) nograph
+twoway (line d18 x18, lwidth(medthick) lcolor(navy))                          ///
+       (line d23 x23, lwidth(medthick) lcolor(dknavy) lpattern(dash)),        ///
+    xline(`line', lcolor(cranberry))                                          ///
+    xscale(range(0 20)) xlabel(0 3 5 10 15 20)                                ///
+    ytitle("Density") xtitle("Welfare ($/day, 2021 PPP)")                     ///
+    legend(order(1 "2018" 2 "2023") ring(0) position(2) region(lstyle(none))) ///
+    title("Distribution shifts right, mass crosses the line", color(navy) size(medlarge)) ///
+    graphregion(color(white)) plotregion(color(white))
+graph export "fig_distribution.png", replace width(1400)
+
+*------------------------------------------------------------------------------
+* 5. The survey against the national accounts
+*------------------------------------------------------------------------------
+use "macro_series.dta", clear
+quietly summarize gdp_pc_real  if year==2018, meanonly
+scalar gdp18=r(mean)
+quietly summarize gdp_pc_real  if year==2023, meanonly
+scalar gdp23=r(mean)
+quietly summarize hfce_pc_real if year==2018, meanonly
+scalar hf18=r(mean)
+quietly summarize hfce_pc_real if year==2023, meanonly
+scalar hf23=r(mean)
+scalar g_survey = ((m23/m18)^(1/`years')-1)*100
+scalar g_gdp    = ((gdp23/gdp18)^(1/`years')-1)*100
+scalar g_hfce   = ((hf23/hf18)^(1/`years')-1)*100
+
+*------------------------------------------------------------------------------
+* 6. The picture
+*------------------------------------------------------------------------------
+display _n as text  "{hline 60}"
+display as result   "THE PICTURE, 2018 to 2023   (line 3.00, 2021 PPP)"
+display as text     "{hline 60}"
+display as text "  Poverty headcount    : " as result %5.1f p18 as text " to " ///
+    as result %5.1f p23 as text "   (" as result %5.1f (p23-p18) as text " points)"
+display as text "  Gini                 : " as result %5.3f g18 as text " to " ///
+    as result %5.3f g23 as text "   (" as result %5.3f (g23-g18) as text ")"
+display as text "  Survey mean growth   : " as result %5.1f g_survey as text " % per year"
+display as text "  GDP per capita        : " as result %5.1f g_gdp   as text " % per year"
+display as text "  Accounts consumption  : " as result %5.1f g_hfce  as text " % per year"
+display as text "{hline 60}"
+display as text "  Poverty fell sharply. Inequality did not fall. The economy"
+display as text "  grew about one percent a year, and the survey mean grew more"
+display as text "  than twice as fast as the national accounts. Weak growth and"
+display as text "  steady inequality do not usually cut poverty this much."
+display as text "  Where did the decline come from?"
+display as text "{hline 60}"
