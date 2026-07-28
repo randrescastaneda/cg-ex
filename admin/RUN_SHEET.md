@@ -1,135 +1,106 @@
-# compound-gpid demo: facilitator run sheet
+# compound-gpid demo run sheet
 
-A synthetic two-round poverty puzzle for a live compound-gpid walkthrough in
-Stata. The point is not the computation. It is watching the brainstorm turn a
-vague anomaly into a set of testable hypotheses, then writing the one line of
-code that reveals the truth.
+Facilitator working copy. The synthetic scenario is a poverty puzzle that looks
+like ordinary growth but hides a measurement artifact detectable only by
+computation. Full answer key is in SOLUTION_NOTE.md. Keep both to yourself.
 
 ## Files
 
-| File | What it is |
-|------|-----------|
-| `survey_2018.dta` | Round 1 microdata, 12,000 households |
-| `survey_2023.dta` | Round 2 microdata, 12,000 households (adds `cons_supp`) |
-| `macro_series.dta` | Annual GDP, national accounts consumption, CPI, population, `ppp_2021` |
-| `region_crosswalk.dta` | Region codes changed between rounds (3-letter to 2-letter) |
-| `estimate_poverty.do` | Reference poverty estimator (FGT three ways) |
-| `gen_synthetic_poverty.do` | The generator, if you want to show or tweak it |
+Shipped data and scripts, all in this folder:
 
-Load the shipped `.dta` files for the demo. The numbers below are verified
-against them. Re-running the `.do` reproduces the design within a few tenths.
+- `survey_2018.dta`, `survey_2023.dta`: the two survey rounds.
+- `macro_series.dta`: national accounts, including sectoral value added.
+- `region_crosswalk.dta`: maps the 2018 and 2023 region codes.
+- `estimate_poverty.do`: reference headline and comparable poverty estimator.
+- `gen_synthetic_poverty.py`: the canonical generator, provenance only. It writes
+  the data and prints the full diagnostic verification. Not needed for the demo.
 
 ## Codebook
 
-Consumption columns are nominal household monthly totals in local currency.
-The poverty line is **$3.00 per person per day at 2021 PPP**. Reference year is
-2021.
+Survey files (one row per household):
 
-- `cons_food`, `cons_nonfood`: collected identically in both rounds (the comparable core)
-- `cons_supp` (2023 only): the new supplementary module (imputed rent, own production, durables)
-- `hh_size`, `hh_weight`, `region`, `cpi` (base 2021 = 100), `year`, `hhid`
-- `ppp_2021` = 18.0 local currency units per international dollar (in `macro_series.dta`)
+- `hhid`, `year`, `region`: identifier, round, region code. Region codes differ by
+  round on purpose (2018 uses NOR, SOU, and so on; 2023 uses N, S, and so on). Use
+  `region_crosswalk.dta` to join.
+- `sector`: urban, rural_nonag, rural_ag. The artifact lives almost entirely in
+  rural_ag.
+- `educ_years`: years of education of the head. A real covariate for the
+  regression counterfactual.
+- `hh_size`, `hh_weight`: household size and sampling weight. Person weight is
+  `hh_weight` times `hh_size`.
+- `cons_food`, `cons_nonfood`: nominal local currency, monthly household totals.
+  Collected identically in both rounds. These are the common items.
+- `cons_supp`: present in 2023 only. The supplementary module (own production and
+  imputed items). This is the non comparable component.
+- `cpi`: price index, 2021 equals 100. 2018 is 86.38, 2023 is 110.25.
 
-Correct welfare build: sum the components, divide by `hh_size` and by 30 for
-per-capita daily, deflate by `cpi/100` to 2021 prices, divide by `ppp_2021` to
-reach 2021 PPP dollars, then weight by `hh_weight * hh_size` for person-level
-poverty. The result is `welf_pc_ppp_day`, compared against $3.00.
+macro_series.dta: `gdp_pc_real`, `hfce_pc_real`, `va_agriculture_real`,
+`va_nonag_real` (all indexed to 2021 equals 100), `hfce_pc_day` (accounts
+consumption in 2021 PPP dollars per day), `cpi`, `ppp_2021` (18.0), `pop_index`.
+Agricultural value added grows about 1 percent a year. That number is the cross
+check that makes the rural farm poverty collapse impossible.
 
-## Answer key (facilitator only, do not show the room)
+Welfare recipe: sum the consumption components, divide by `hh_size`, by 30, by
+`cpi`/100, and by `ppp_2021`. Line is 3.00 per person per day.
 
-The 2023 survey added a module worth about 14 percent of the aggregate. Include
-it and poverty appears to fall hard. Rebuild on the common items only and the
-fall nearly vanishes.
+## Before you present
 
-| Measure | 2018 | 2023 headline (all columns) | 2023 comparable (food+nonfood) |
-|--------|------|------------------------------|--------------------------------|
-| Poverty at $3.00 | 39.8% | 32.7% | 38.0% |
-| Gini | 0.42 | 0.45 | 0.44 |
-| Mean welfare (2021 PPP $/day) | 5.04 | 6.31 | 5.45 |
-| Survey mean growth (annualized) | - | 4.6%/yr | 1.6%/yr |
+The single largest risk is the Stata connection, not the statistics. Test the full
+path on the presentation machine ahead of time: VS Code or Positron, Copilot, and
+the MCP Stata bridge running a real command end to end. Load the shipped `.dta`
+directly. Do not run the generator live. Have screenshots of the key diagnostics as
+a fallback in case the bridge stalls.
 
-Corroborating clues in the data:
-- GDP per capita grows ~1%/yr, national accounts consumption ~1.5%/yr. A survey
-  mean at 4.6%/yr is the anomaly.
-- National accounts consumption is about $9.16/day in 2018 and $9.86/day in 2023
-  (2021 PPP). The survey-to-accounts ratio is 0.55 in 2018, jumps to 0.64 on the
-  total aggregate, and sits at 0.55 on the comparable one. The comparable series
-  reconciles.
-- Unweighted poverty and household-weighted poverty differ from the person-weighted
-  headline by several points, so forgetting weights is a visible error.
-- Region codes differ across rounds, so a naive merge on raw codes silently drops rows.
-- ~20 rows per round have missing, zero, or negative consumption for the reviewer to catch.
+## The flow
 
-Punchline to land: the reported seven-point decline is almost entirely a
-measurement artifact. The comparable series barely moved.
+Frame the puzzle with the headline only: poverty down about 7 points, inequality
+up, GDP about 1 percent a year. Ask the room what they would conclude. Most will
+accept it as pro poor growth. That is the hook.
 
-## Demo flow
+Then run the loop. The investigation is built to take two passes, which is the
+whole point: the plan and work phases have real work to do, and review has real
+errors to catch.
 
-Keep the brainstorm rich and implement only one branch. Say the vague version
-out loud and let the plugin do the probing.
+Phase 1, economic explanations. The plan proposes testing whether the fall is real
+and broad based. The work phase computes, in rough order of payoff:
 
-1. **Setup (30s).** Open the project. Show `compound-gpid.context.md` already
-   carrying the domain vocabulary and, if you want a breadcrumb, the note that the
-   supplementary module is not comparable across rounds. Leave it out for a harder puzzle.
+1. Poverty by sector. Rural farm carries essentially the whole fall.
+2. Rural farm growth against agricultural value added. Consumption grew six times
+   faster than output. This is the moment the room feels the floor move.
+3. If time allows, the growth incidence curve for rural farm (a flat, large jump)
+   and a Datt Ravallion decomposition (a growth component the accounts cannot
+   support). The regression counterfactual is the heaviest option and is best kept
+   in reserve unless the brainstorm calls for it.
 
-2. **`/cg-brainstorm` (the core).** Your opening ask, roughly:
-   *"PPoverty seems to have fallen sharply between our 2018 and 2023 rounds, but  inequality rose and GDP barely grew. Help me come up with a plan to empirical find the reason for that making use of the data available."*
-   Let it ask one question at a time. It should surface the competing explanations
-   below. Steer toward the comparability branch for implementation.
+Phase 1 verdict: no economic channel explains the rural farm anomaly.
 
-3. **`/cg-plan`.** A short written plan lands in `.cg-docs/plans/`. The paper trail
-   is the point.
+Phase 2, measurement. Only now compare the instruments, find `cons_supp` in 2023,
+and recompute on common items. The fall disappears. Close on the comparability
+decision and the disclosure, not a bug fix.
 
-4. **`/cg-work`.** It writes the do-file: build welfare, deflate, convert to 2021
-   PPP dollars, compute weighted poverty on the full aggregate, then on the
-   common-item aggregate, and compare. If MCP Stata is connected it runs and shows
-   both numbers.
+Recommended workhorse for a 15 to 20 minute slot: poverty by sector plus the
+agricultural output cross check, then the common items rebuild. That trio alone
+lands the whole argument. Treat the curve, the decomposition, and the regression
+as depth to reach for if the room wants it.
 
-5. **`/cg-review` (the climax).** Because this touches survey, poverty, and weights,
-   it auto-routes to **data-risk** mode. Call that out. Let the data-quality or
-   adversarial agent flag a real error you planted (unweighted estimate, or the
-   silent region merge, or the negative-consumption rows breaking the Gini).
+## Watch for the shortcut
 
-6. **`/cg-compound`.** Capture the lesson: "rebuild the aggregate on common items
-   before believing a cross-round poverty change." It lands in `.cg-docs/solutions/`
-   and the context file, so no one repeats it.
+A sharp participant may notice that 2023 has an extra column and jump to the
+answer. That is fine, and you can turn it into the lesson: seeing the column is not
+proof. They still have to show it drives the headline, that it breaks
+comparability, and that the sector it hits cannot have grown that fast. The
+diagnostics are what turn a hunch into a defensible correction. That is the habit
+the plugin is trying to build.
 
-## Brainstorm branch to code test map
+## One line to leave them with
 
-| Hypothesis the brainstorm should raise | Discriminating test | Data it uses |
-|----------------------------------------|---------------------|--------------|
-| Not a paradox, top-heavy growth | Growth incidence curve; growth vs redistribution decomposition | microdata |
-| Survey and accounts diverge for real | Compare survey mean growth vs `hfce_pc_day` | micro + `macro_series` |
-| **Microdata not comparable across rounds (the answer)** | **Recompute poverty on food+nonfood only, excluding `cons_supp`** | **microdata** |
-| Denominators changed | Check population controls and weights | `macro_series`, weights |
-| Genuine distributional story | Decompose by source; line up with program timing | micro (limited here) |
+The workflow is language agnostic. Adopt it today in Stata, and it comes with you
+to R.
 
-Only the comparability branch is provable to certainty in code. The others are
-corroborating context. Say that. Do not over-claim that you can code your way to
-certainty on the accounts divergence.
+## Answer key
 
-## Honest framing lines for the room
-
-- "This is a clean synthetic case so the workflow is visible. Real comparability
-  corrections are messier and contested, which is exactly why the brainstorm
-  discipline matters."
-- "The workflow is language-agnostic. You can use it today in the Stata you know,
-  and it comes with you to R."
-
-## Pre-demo checklist (do tonight, on the presentation machine)
-
-- [ ] MCP Stata connection works end to end. This is the single biggest live risk.
-      If it is not solid, plan to show the workflow and artifacts and skip live execution.
-- [ ] Pre-run `/cg-review` once so the planted catch is guaranteed. Keep the saved
-      `.cg-docs/reviews/` file and a screenshot as backup.
-- [ ] Load the shipped `.dta` files, not a fresh `.do` run, so the numbers match this sheet.
-- [ ] Decide which single error you want the review to catch, and confirm it fires.
-- [ ] Time the brainstorm. If it runs long, pre-answer its questions to keep pace.
-
-## Units and vintage (quick reference)
-
-- Poverty line: $3.00 per person per day, 2021 PPP.
-- Consumption stored nominal LCU; deflate with `cpi` (2021 = 100), then divide by
-  `ppp_2021` = 18 to reach 2021 PPP dollars.
-- Changing the line or PPP: edit `local line` and `local ppp` in both do-files, and
-  the `mu` values in the generator if you want to hold poverty rates fixed at a new line.
+In SOLUTION_NOTE.md. Headline 39.7 to 33.4, comparable 39.7 to 39.8 (flat). Rural
+farm headline fall about 17.5 points, implied growth about 6.6 percent a year
+against 1 percent agricultural output. The data are synthetic and deliberately
+clean; tell the room so, because real corrections are messier and that is the
+reason the discipline matters.
