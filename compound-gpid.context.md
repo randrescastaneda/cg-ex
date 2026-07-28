@@ -14,6 +14,7 @@ this file is committed to git and shared with the team.
 
 ## Workspace Notes
 <!-- Related folders, dependencies on other projects in the VS Code workspace -->
+you CANNOT use for analysis any of the files in the `admin/` folder. They are completely our of your scope.
 
 ## Wiki Configuration
 <!-- folder: wiki -->

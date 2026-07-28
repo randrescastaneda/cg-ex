@@ -1,5 +1,9 @@
 /.DS_Store
 
+
+# Compound GPID local config (user-specific, never commit)
+compound-gpid.local.md
+
 # Compound GPID managed items (junctions + copied file - do not commit)
 .agents/AGENTS.md
 .agents/commands
@@ -24,6 +28,3 @@
 .opencode/model-mapping.opencode.json
 .opencode/opencode.json
 .opencode/skills
-
-# Compound GPID local config (user-specific, never commit)
-compound-gpid.local.md

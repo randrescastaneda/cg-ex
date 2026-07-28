@@ -1,9 +1,3 @@
-# compound-gpid demo run sheet
-
-Facilitator working copy. The synthetic scenario is a poverty puzzle that looks
-like ordinary growth but hides a measurement artifact detectable only by
-computation. Full answer key is in SOLUTION_NOTE.md. Keep both to yourself.
-
 ## Files
 
 Shipped data and scripts, all in this folder:
@@ -45,14 +39,6 @@ check that makes the rural farm poverty collapse impossible.
 
 Welfare recipe: sum the consumption components, divide by `hh_size`, by 30, by
 `cpi`/100, and by `ppp_2021`. Line is 3.00 per person per day.
-
-## Before you present
-
-The single largest risk is the Stata connection, not the statistics. Test the full
-path on the presentation machine ahead of time: VS Code or Positron, Copilot, and
-the MCP Stata bridge running a real command end to end. Load the shipped `.dta`
-directly. Do not run the generator live. Have screenshots of the key diagnostics as
-a fallback in case the bridge stalls.
 
 ## The flow
 

@@ -268,8 +268,63 @@ display _n as text "{hline `hline'}" _n ///
     as text "  grew about one percent a year, and the survey mean grew more" _n ///
     as text "  than twice as fast as the national accounts. Weak growth and" _n ///
     as text "  steady inequality do not usually cut poverty this much." _n ///
+    as text "  Is the decline real and defensible enough to report?" _n ///
     as text "  Where did the decline come from?" _n ///
     as text "{hline `hline'}"
 	
 	
 	
+*------------------------------------------------------------------------------
+* 7. Growth and poverty by sector  (the rural farm anomaly)
+*    The aggregate looked ordinary. Split by sector and it does not.
+*------------------------------------------------------------------------------
+quietly {
+    frame copy s18 _sec18, replace
+    frame _sec18 {
+        mkwelf cons_*, ppp(`ppp')
+        gen byte poor = welf < `line'
+        keep welf pw sector poor
+        gen int year = 2018
+        tempfile _secdd
+        save `_secdd'
+    }
+    frame copy s23 _sec23, replace
+    frame _sec23 {
+        mkwelf cons_*, ppp(`ppp')
+        gen byte poor = welf < `line'
+        keep welf pw sector poor
+        gen int year = 2023
+        append using `_secdd'
+        collapse (mean) meanw=welf pov=poor [aw=pw], by(sector year)
+        reshape wide meanw pov, i(sector) j(year)
+        gen g_mean   = ((meanw2023/meanw2018)^(1/`years')-1)*100
+        gen pov2018p = pov2018*100
+        gen pov2023p = pov2023*100
+        gen d_pov    = pov2023p - pov2018p
+        gsort g_mean
+    }
+}
+
+section_header, title("GROWTH AND POVERTY BY SECTOR")
+display as text ///
+    "  sector            mean growth    poverty 2018   poverty 2023   change" _n ///
+    "  {hline 70}"
+qui frame _sec23 {
+    forvalues i = 1/`=_N' {
+        local s  = sector[`i']
+        local gm = g_mean[`i']
+        local a  = pov2018p[`i']
+        local b  = pov2023p[`i']
+        local d  = d_pov[`i']
+        noi display as text "  " %-16s "`s'" ///
+            as result %7.1f `gm' as text " %/yr" ///
+            as result %11.1f `a' ///
+            as result %13.1f `b' ///
+            as result %11.1f `d'
+    }
+}
+display as text "  {hline 70}" _n ///
+    "  Rural farm welfare grew several times faster than any other sector," _n ///
+    "  and its poverty collapsed while the others barely moved. One sector" _n ///
+    "  carries almost the whole national decline." _n ///
+    "  Is that real growth, or is it the measurement?"
