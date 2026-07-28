@@ -153,14 +153,14 @@ tabulate sector [aweight=hh_weight]
 * 2. Poverty and inequality, both rounds
 *------------------------------------------------------------------------------
 qui frame s18 {
-    pov_ineq cons_*, line(`line') ppp(`ppp') tag("2018")
+    noi pov_ineq cons_*, line(`line') ppp(`ppp') tag("2018")
     scalar p18=r(fgt0)
     scalar g18=r(gini)
     scalar m18=r(mean)
 }
 
 qui frame s23 {
-    pov_ineq cons_*, line(`line') ppp(`ppp') tag("2023")
+    noi pov_ineq cons_*, line(`line') ppp(`ppp') tag("2023")
     scalar p23=r(fgt0)
     scalar g23=r(gini)
     scalar m23=r(mean)
@@ -215,18 +215,21 @@ quietly {
         mkwelf cons_*, ppp(`ppp')
         keep welf pw
         gen year=2023
-        append using `dd'    
-        kdensity welf [aw=pw] if year==2018, generate(x18 d18) nodraw
-        kdensity welf [aw=pw] if year==2023, generate(x23 d23) nodraw
-        
+        append using `dd'
+
+        // log welfare for cleaner comparison
+        gen lwelf = log(welf)
+        kdensity lwelf [aw=pw] if year==2018, generate(x18 d18) nodraw
+        kdensity lwelf [aw=pw] if year==2023, generate(x23 d23) nodraw
+
         twoway (line d18 x18, lwidth(medthick) lcolor(navy))                          ///
-        (line d23 x23, lwidth(medthick) lcolor(dknavy) lpattern(dash)),        ///
-        xline(`line', lcolor(cranberry))                                          ///
-        xscale(range(0 20)) xlabel(0 3 5 10 15 20)                                ///
-        ytitle("Density") xtitle("Welfare ($/day, 2021 PPP)")                     ///
-        legend(order(1 "2018" 2 "2023") ring(0) position(2) region(lstyle(none))) ///
-        title("Distribution shifts right, mass crosses the line", color(navy) size(medlarge)) ///
-        graphregion(color(white)) plotregion(color(white))
+            (line d23 x23, lwidth(medthick) lcolor(dknavy) lpattern(dash)),           ///
+            xline(`=ln(`line')', lcolor(cranberry))                                    ///
+            xlabel(`=ln(1)' "1" `=ln(2)' "2" `=ln(3)' "3" `=ln(5)' "5" `=ln(10)' "10") ///
+            ytitle("Density") xtitle("Welfare ($/day, 2021 PPP, log scale)")          ///
+            legend(order(1 "2018" 2 "2023") ring(0) position(2) region(lstyle(none))) ///
+            title("Distribution shifts right, mass crosses the line", color(navy) size(medlarge)) ///
+            graphregion(color(white)) plotregion(color(white))
         quietly graph export "output/fig_distribution.png", replace width(1400)
     }
 }

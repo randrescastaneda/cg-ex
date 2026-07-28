@@ -3,8 +3,8 @@
        log:  /Users/acastanedaa/Library/CloudStorage/OneDrive-WBG/Documents/temp/cg-ex/adm
 > in/overview_mcp.log
   log type:  text
- opened on:  28 Jul 2026, 17:11:55
-r; t=0.00 17:11:55
+ opened on:  28 Jul 2026, 17:36:10
+r; t=0.00 17:36:10
 
 .                                 /*******************************************************
 > ************************
@@ -30,52 +30,57 @@ r; t=0.00 17:11:55
 > *******************************************************************************/
 . 
 . version 17
-r; t=0.00 17:11:55
+r; t=0.00 17:36:10
 
 . clear all
-r; t=0.05 17:11:55
+r; t=0.02 17:36:10
 
 . set more off
-r; t=0.00 17:11:55
+r; t=0.00 17:36:10
 
 . set linesize 90
-r; t=0.00 17:11:55
+r; t=0.00 17:36:10
 
 . 
 . local line 3.00
-r; t=0.00 17:11:55
+r; t=0.00 17:36:10
 
 . local ppp  18.0
-r; t=0.00 17:11:55
+r; t=0.00 17:36:10
 
-. // ...existing code...
+. 
 . local years 5
-r; t=0.00 17:11:55
+r; t=0.00 17:36:10
 
 . local hline 78
-r; t=0.00 17:11:55
+r; t=0.00 17:36:10
+
+. 
+. 
+. cwf default
+r; t=0.00 17:36:10
 
 . 
 . cd "/Users/acastanedaa/Library/CloudStorage/OneDrive-WBG/Documents/temp/cg-ex/"
 /Users/acastanedaa/Library/CloudStorage/OneDrive-WBG/Documents/temp/cg-ex
-r; t=0.00 17:11:55
+r; t=0.00 17:36:10
 
 . quietly pwd
-r; t=0.00 17:11:55
+r; t=0.00 17:36:10
 
 . 
 . // -----------------------------------------------------------------------------
 . // Program: compact section header for cleaner console output
 . // -----------------------------------------------------------------------------
 . capture program drop section_header
-r; t=0.00 17:11:55
+r; t=0.00 17:36:10
 
 . program define section_header
   1.     syntax, TITLE(string)
   2.     display _n as text "{hline `hline'}" _n         as result "`title'" _n         as
 >  text "{hline `hline'}"
   3. end
-r; t=0.00 17:11:55
+r; t=0.00 17:36:10
 
 . 
 . *------------------------------------------------------------------------------
@@ -83,7 +88,7 @@ r; t=0.00 17:11:55
 . * Sums whatever consumption components exist (cons_*). Base Stata only.
 . *------------------------------------------------------------------------------
 . capture program drop pov_ineq
-r; t=0.00 17:11:55
+r; t=0.00 17:36:10
 
 . program define pov_ineq, rclass
   1.     syntax varlist(numeric), LINE(real) PPP(real) TAG(string)
@@ -146,14 +151,14 @@ r; t=0.00 17:11:55
  46.     return scalar gini = `gini'
  47.     return scalar mean = `wmean'
  48. end
-r; t=0.00 17:11:55
+r; t=0.00 17:36:10
 
 . 
 . *------------------------------------------------------------------------------
 . * Program: build welfare in place (for graphs). Leaves welf and pw.
 . *------------------------------------------------------------------------------
 . capture program drop mkwelf
-r; t=0.00 17:11:55
+r; t=0.00 17:36:10
 
 . program define mkwelf
   1.     syntax varlist(numeric), PPP(real)
@@ -167,7 +172,7 @@ r; t=0.00 17:11:55
   9.         gen double pw = hh_weight*hh_size
  10.     }
  11. end
-r; t=0.00 17:11:55
+r; t=0.00 17:36:10
 
 . 
 . *------------------------------------------------------------------------------
@@ -178,14 +183,18 @@ r; t=0.00 17:11:55
 ------------------------------------------------------------------------------------------
 WHAT IS IN THE DATA
 ------------------------------------------------------------------------------------------
-r; t=0.00 17:11:55
+r; t=0.00 17:36:10
 
 . use "data/survey_2018.dta", clear
-r; t=0.00 17:11:55
+r; t=0.00 17:36:10
+
+. frame copy default s18, replace
+(note: frame s18 not found)
+r; t=0.00 17:36:10
 
 . display as text "2018 round: " as result %9.0fc _N as text " households"
 2018 round:    12,000 households
-r; t=0.00 17:11:55
+r; t=0.00 17:36:10
 
 . tabulate sector [aweight=hh_weight]
 
@@ -196,16 +205,19 @@ rural_nonag | 3,090.8158       25.76       60.10
       urban | 4,787.9339       39.90      100.00
 ------------+-----------------------------------
       Total |     12,000      100.00
-r; t=0.00 17:11:55
+r; t=0.00 17:36:10
 
 . 
 . use "data/survey_2023.dta", clear
-r; t=0.00 17:11:55
+r; t=0.00 17:36:10
 
-. display as text _n "2023 round: " as result %9.0fc _N as text " households"
+. frame copy default s23, replace
+(note: frame s23 not found)
+r; t=0.00 17:36:10
 
+. display as text "2023 round: " as result %9.0fc _N as text " households"
 2023 round:    12,000 households
-r; t=0.00 17:11:55
+r; t=0.00 17:36:10
 
 . tabulate sector [aweight=hh_weight]
 
@@ -216,71 +228,25 @@ rural_nonag | 2,947.8984       24.57       60.41
       urban | 4,750.4013       39.59      100.00
 ------------+-----------------------------------
       Total |     12,000      100.00
-r; t=0.00 17:11:55
+r; t=0.00 17:36:10
 
 . 
 . *------------------------------------------------------------------------------
 . * 2. Poverty and inequality, both rounds
 . *------------------------------------------------------------------------------
-. use "data/survey_2018.dta", clear
-r; t=0.00 17:11:55
-
-. pov_ineq cons_*, line(`line') ppp(`ppp') tag("2018")
-
-------------------------------------------------------------------------------------------
-POVERTY AND INEQUALITY: 2018
-------------------------------------------------------------------------------------------
-  valid households      :    11,986  (dropped        14)
-  mean welfare ($/day)  :    4.967
-  poverty FGT0 (%)      :    40.27   se 0.52
-  poverty gap FGT1 (%)  :    15.15
-  severity FGT2 (%)     :     7.67
-  Gini                  :    0.420
-  p90/p10 ratio         :     7.49
-r; t=0.11 17:11:55
-
-. scalar p18=r(fgt0)
-r; t=0.00 17:11:55
-
-. scalar g18=r(gini)
-r; t=0.00 17:11:55
-
-. scalar m18=r(mean)
-r; t=0.00 17:11:55
+. qui frame s18 {
+r; t=0.11 17:36:10
 
 . 
-. use "data/survey_2023.dta", clear
-r; t=0.00 17:11:55
-
-. pov_ineq cons_*, line(`line') ppp(`ppp') tag("2023")
-
-------------------------------------------------------------------------------------------
-POVERTY AND INEQUALITY: 2023
-------------------------------------------------------------------------------------------
-  valid households      :    11,986  (dropped        14)
-  mean welfare ($/day)  :    5.775
-  poverty FGT0 (%)      :    34.21   se 0.52
-  poverty gap FGT1 (%)  :    12.50
-  severity FGT2 (%)     :     6.17
-  Gini                  :    0.430
-  p90/p10 ratio         :     7.80
-r; t=0.02 17:11:55
-
-. scalar p23=r(fgt0)
-r; t=0.00 17:11:55
-
-. scalar g23=r(gini)
-r; t=0.00 17:11:55
-
-. scalar m23=r(mean)
-r; t=0.00 17:11:55
+. qui frame s23 {
+r; t=0.03 17:36:10
 
 . 
 . *------------------------------------------------------------------------------
 . * 3. Growth incidence curve (anonymous): welfare growth by percentile
 . *------------------------------------------------------------------------------
 . quietly {
-r; t=0.02 17:11:55
+r; t=0.02 17:36:10
 
 . 
 . section_header, title("ANNUAL GROWTH BY PERCENTILE (%)")
@@ -288,7 +254,7 @@ r; t=0.02 17:11:55
 ------------------------------------------------------------------------------------------
 ANNUAL GROWTH BY PERCENTILE (%)
 ------------------------------------------------------------------------------------------
-r; t=0.00 17:11:55
+r; t=0.00 17:36:10
 
 . list pctile growth, noobs clean
 
@@ -312,7 +278,7 @@ r; t=0.00 17:11:55
         85   2.970512  
         90   3.210223  
         95   3.473198  
-r; t=0.00 17:11:55
+r; t=0.00 17:36:10
 
 . 
 . twoway (line growth pctile, name(graph1, replace) lwidth(medthick) lcolor(navy)),     yl
@@ -320,36 +286,24 @@ r; t=0.00 17:11:55
 >  title("Growth incidence, 2018 to 2023", color(navy) size(medlarge))     subtitle("Growt
 > h looks ordinary at the aggregate", size(small))     graphregion(color(white)) plotregio
 > n(color(white))
-r; t=0.76 17:11:56
+r; t=0.69 17:36:11
 
-. quietly graph export "fig_gic.png", replace width(1400)
-r; t=0.12 17:11:56
+. quietly graph export "output/fig_gic.png", replace width(1400)
+r; t=0.13 17:36:11
 
 . 
 . *------------------------------------------------------------------------------
 . * 4. The two distributions with the poverty line
 . *------------------------------------------------------------------------------
 . quietly {
-r; t=0.07 17:11:56
-
-. 
-. twoway (line d18 x18, name(graph4, replace) lwidth(medthick) lcolor(navy))        (line 
-> d23 x23, lwidth(medthick) lcolor(dknavy) lpattern(dash)),     xline(`line', lcolor(cranb
-> erry))     xscale(range(0 20)) xlabel(0 3 5 10 15 20)     ytitle("Density") xtitle("Welf
-> are ($/day, 2021 PPP)")     legend(order(1 "2018" 2 "2023") ring(0) position(2) region(l
-> style(none)))     title("Distribution shifts right, mass crosses the line", color(navy) 
-> size(medlarge))     graphregion(color(white)) plotregion(color(white))
-r; t=0.08 17:11:56
-
-. quietly graph export "fig_distribution.png", replace width(1400)
-r; t=0.13 17:11:56
+r; t=0.31 17:36:11
 
 . 
 . *------------------------------------------------------------------------------
 . * 5. The survey against the national accounts
 . *------------------------------------------------------------------------------
 . quietly {
-r; t=0.00 17:11:56
+r; t=0.00 17:36:11
 
 . 
 . *------------------------------------------------------------------------------
@@ -385,7 +339,7 @@ THE PICTURE, 2018 to 2023   (line 3.00, 2021 PPP)
   steady inequality do not usually cut poverty this much.
   Where did the decline come from?
 ------------------------------------------------------------------------------
-r; t=0.00 17:11:56
+r; t=0.00 17:36:11
 
 .         
 .         
